@@ -1,0 +1,88 @@
+.page {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #000;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  overflow: hidden;
+}
+
+.statusBar {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #fff;
+  user-select: none;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.statusRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cardWrap {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card {
+  position: relative;
+  background: #1c1c1e;
+  border-radius: 16px;
+  padding: 20px 22px;
+  color: #d1d1d6;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.date {
+  font-size: 13px;
+  line-height: 18px;
+  color: #8e8e93;
+  margin-bottom: 10px;
+  letter-spacing: -0.05px;
+}
+
+.body {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: #d1d1d6;
+  letter-spacing: -0.2px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hint {
+  margin-top: 26px;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #6e6e73;
+  user-select: none;
+}
