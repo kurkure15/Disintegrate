@@ -1,0 +1,311 @@
+/* === rsms.me typography tokens === */
+.page {
+  --unit: 8px;
+  --font-size: 16px;
+  --line-height: 24px;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --display: "InterDisplay", "Inter", -apple-system, system-ui, sans-serif;
+
+  background: #2c2c2b;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: #c8c8cc;
+  font-feature-settings: "cv11", "ss01", "ss03";
+  overflow-x: hidden; /* prevent horizontal scroll from any bleed/wash */
+}
+
+.article {
+  max-width: calc(var(--unit) * 88);   /* 704px reading column */
+  margin: 0 auto;
+  padding: calc(var(--unit) * 8) calc(var(--unit) * 8) calc(var(--unit) * 28);
+  font-family: var(--sans);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  letter-spacing: 0;
+}
+
+@media (max-width: 640px) {
+  .article {
+    padding: calc(var(--unit) * 4) calc(var(--unit) * 3) calc(var(--unit) * 16);
+  }
+}
+
+.titleBlock {
+  margin-bottom: calc(var(--line-height) * 2);
+}
+
+.title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 2rem;          /* 32px — matches rsms h1 */
+  line-height: 2.5rem;      /* 40px */
+  letter-spacing: -0.005em;
+  color: #f1f1f3;
+  margin: 0 0 var(--line-height);
+  font-feature-settings: "ss01", "cv05", "cv11"; /* Inter contextual alternates: cleaner g, 6/9, etc. */
+}
+
+.standfirst {
+  font-family: var(--sans);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  color: #b1b1b8; /* lifted for AA+ contrast on #2c2c2b */
+  margin: 0;
+}
+
+.heading {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1.5rem;        /* 24px — matches rsms h2 */
+  line-height: 2rem;        /* 32px */
+  letter-spacing: 0.01em;
+  color: #ececef;
+  margin-top: calc(var(--unit) * 8);     /* 64px above */
+  margin-bottom: calc(var(--unit) * 2);  /* 16px below */
+}
+
+.paragraph {
+  margin: 0 0 var(--line-height);  /* 24px rhythm */
+  color: #c8c8cc;
+}
+
+.figure {
+  margin: calc(var(--line-height) * 2) 0;  /* 48px */
+}
+
+.figureFullBleed {
+  margin-left: calc(var(--unit) * -6);
+  margin-right: calc(var(--unit) * -6);
+}
+
+@media (max-width: 640px) {
+  /* On small screens, the bleed margins would exceed the article's reduced
+     horizontal padding and push past the viewport — disable on mobile. */
+  .figureFullBleed {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+.figureSquare {
+  max-width: calc(var(--unit) * 52);  /* 416px */
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.imagePlaceholder {
+  width: 100%;
+  background: linear-gradient(180deg, #18181b 0%, #121215 100%);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4a4a52;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+}
+
+.imageFrame {
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #121215;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.caption {
+  margin-top: calc(var(--unit) * 1.5);
+  font-family: var(--sans);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 20px;
+  color: #9a9aa1; /* lifted from #76767d for AA contrast on #2c2c2b */
+  text-align: center;
+}
+
+.footer {
+  margin-top: calc(var(--unit) * 12);
+  font-size: 14px;
+  line-height: 20px;
+  color: #76767d; /* lifted from #4f4f55 — still subdued, but readable */
+  text-align: center;
+}
+
+/* Selectable affordance: in select mode, every block becomes a tap target.
+   No persistent outline — the hover/selection wash overlay communicates state. */
+.article.selecting [data-disintegrable] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Selection wash — warm amber, distinct from iOS blue, reads as "marked for removal".
+   Padded out from the content (set via inline style) so the border doesn't touch text/images. */
+.wash {
+  position: fixed;
+  background: rgba(255, 159, 10, 0.08);
+  border: 1px solid rgba(255, 159, 10, 0.45);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 100;
+  box-sizing: border-box;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.washSelected {
+  background: rgba(255, 159, 10, 0.16);
+  border-width: 1.5px;
+  border-color: rgba(255, 159, 10, 0.95);
+  box-shadow: 0 0 0 1px rgba(255, 159, 10, 0.18), 0 12px 40px rgba(255, 159, 10, 0.12);
+}
+
+/* (deletePill removed — delete action now lives in the bottom glass control bar.) */
+
+/* Glass control bar — frosted, hairline border, soft shadow */
+.controlBar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(22, 22, 26, 0.55);
+  backdrop-filter: saturate(200%) blur(28px);
+  -webkit-backdrop-filter: saturate(200%) blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  z-index: 200;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.2) inset;
+}
+
+/* Individual glass button — 44px tap target (Emil minimum) */
+.controlBtn {
+  appearance: none;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e8e8ec;
+  border-radius: 999px;
+  font-family: var(--sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  letter-spacing: 0.005em;
+  outline: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  /* Hover/state easing + smooth collapse for the .controlBtnHidden variant below. */
+  transition:
+    background-color 200ms ease-out,
+    color 200ms ease-out,
+    border-color 200ms ease-out,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease-out,
+    opacity 220ms ease-out,
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    min-width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.controlBtnIcon {
+  padding: 0;
+  width: 44px;
+}
+
+/* Animated enter/exit for conditional bar buttons. Hidden = collapsed to zero width
+   and faded out; visible = full 44px circle with content. */
+.controlBtnHidden {
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  /* Negative inline margin absorbs the parent flex gap on both sides, so the bar
+     shrinks all the way without a leftover ghost gap. */
+  margin: 0 -3px;
+  border-width: 0;
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@media (hover: hover) {
+  .controlBtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    transform: translateY(-0.5px);
+  }
+}
+
+.controlBtn:active {
+  transform: translateY(0);
+}
+
+.controlBtn:focus-visible {
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.controlBtnActive {
+  background: rgba(255, 255, 255, 0.92);
+  color: #2c2c2b;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 4px 14px rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+@media (hover: hover) {
+  .controlBtnActive:hover {
+    background: rgba(255, 255, 255, 1);
+    color: #2c2c2b;
+    border-color: rgba(255, 255, 255, 1);
+    transform: translateY(-0.5px);
+  }
+}
+
+/* Delete button — warm amber tint inside the glass bar */
+.controlBtnDelete {
+  background: rgba(255, 159, 10, 0.55);
+  border-color: rgba(255, 159, 10, 0.6);
+  color: #fff;
+  box-shadow:
+    0 4px 14px rgba(255, 159, 10, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+
+@media (hover: hover) {
+  .controlBtnDelete:hover {
+    background: rgba(255, 159, 10, 0.78);
+    border-color: rgba(255, 159, 10, 0.85);
+    color: #fff;
+    transform: translateY(-0.5px);
+  }
+}
+
+.controlBtnDelete:focus-visible {
+  border-color: #ff9f0a;
+  box-shadow:
+    0 0 0 3px rgba(255, 159, 10, 0.3),
+    0 4px 14px rgba(255, 159, 10, 0.28);
+}

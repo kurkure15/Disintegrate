@@ -6,12 +6,12 @@ import styles from "./Disintegrate.module.css";
 
 // ===== Tunables (constants only — NOT UI) =====
 const LIFE = 0.95;
-const PHASE1_END = 0.12;
+const PHASE1_END = 0.05;  // crumble window — kept short so the response feels immediate (Emil: speed over delight)
 const DRIFT_ANGLE_DEG = 25;
 const DRIFT_SPEED = 520; // px / sec, peak per-particle speed scalar
 const TURBULENCE = 70;   // px amplitude of curl perturbation
 const PARTICLE_PX = 3;   // device-pixel cell size for the grid
-const DELAY_SPREAD = 0.22; // how much position-driven delay spreads particles in time
+const DELAY_SPREAD = 0.18; // how much position-driven delay spreads particles in time
 const RESET_DELAY_MS = 1400; // when to fade card back in
 
 // ===== Card content (Phase 1 — never change after lock) =====
@@ -29,6 +29,13 @@ const BODY_SIZE = 17;
 const BODY_LINE_HEIGHT = 24;
 const DATE_BODY_GAP = 10;
 const CARD_RADIUS = 16;
+
+// Particle field extends past the card rect so drifting specks aren't clipped.
+// Drift goes up-right at 25° — needs lots of room above + right, minimal below + left.
+const FIELD_PADDING_LEFT = 80;
+const FIELD_PADDING_RIGHT = 700;
+const FIELD_PADDING_TOP = 360;
+const FIELD_PADDING_BOTTOM = 80;
 
 const CARD_BG = "#1c1c1e";
 const DATE_COLOR = "#8e8e93";
@@ -109,21 +116,7 @@ export default function Disintegrate() {
     const ctx = c.getContext("2d")!;
     ctx.scale(dpr, dpr);
 
-    // Card background — rounded rect.
-    const r = CARD_RADIUS;
-    ctx.beginPath();
-    ctx.moveTo(r, 0);
-    ctx.lineTo(CARD_WIDTH - r, 0);
-    ctx.quadraticCurveTo(CARD_WIDTH, 0, CARD_WIDTH, r);
-    ctx.lineTo(CARD_WIDTH, cardHeight - r);
-    ctx.quadraticCurveTo(CARD_WIDTH, cardHeight, CARD_WIDTH - r, cardHeight);
-    ctx.lineTo(r, cardHeight);
-    ctx.quadraticCurveTo(0, cardHeight, 0, cardHeight - r);
-    ctx.lineTo(0, r);
-    ctx.quadraticCurveTo(0, 0, r, 0);
-    ctx.closePath();
-    ctx.fillStyle = CARD_BG;
-    ctx.fill();
+    // No card background — just the text floats on the page bg.
 
     // Date
     ctx.textBaseline = "top";
@@ -153,35 +146,6 @@ export default function Disintegrate() {
       ctx.fillText(lines[i], CARD_PADDING_X, bodyY + i * BODY_LINE_HEIGHT);
     }
 
-    // Selection tint wash — iOS blue at low alpha, slightly stronger near top-center.
-    // Clip to the rounded rect so the wash only covers the card.
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(r, 0);
-    ctx.lineTo(CARD_WIDTH - r, 0);
-    ctx.quadraticCurveTo(CARD_WIDTH, 0, CARD_WIDTH, r);
-    ctx.lineTo(CARD_WIDTH, cardHeight - r);
-    ctx.quadraticCurveTo(CARD_WIDTH, cardHeight, CARD_WIDTH - r, cardHeight);
-    ctx.lineTo(r, cardHeight);
-    ctx.quadraticCurveTo(0, cardHeight, 0, cardHeight - r);
-    ctx.lineTo(0, r);
-    ctx.quadraticCurveTo(0, 0, r, 0);
-    ctx.closePath();
-    ctx.clip();
-    const grad = ctx.createRadialGradient(
-      CARD_WIDTH * 0.6,
-      cardHeight * 0.35,
-      10,
-      CARD_WIDTH * 0.5,
-      cardHeight * 0.5,
-      Math.max(CARD_WIDTH, cardHeight)
-    );
-    grad.addColorStop(0, "rgba(10, 132, 255, 0.32)");
-    grad.addColorStop(1, "rgba(10, 132, 255, 0.16)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, CARD_WIDTH, cardHeight);
-    ctx.restore();
-
     sourceCanvasRef.current = c;
 
     // If GL is up, update texture.
@@ -199,10 +163,15 @@ export default function Disintegrate() {
     if (!sourceCanvas || !overlay) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const widthPx = CARD_WIDTH;
-    const heightPx = cardHeight;
+    // The renderer's viewport is larger than the card rect so drifting specks aren't clipped.
+    // Particle origins are offset by FIELD_PADDING_LEFT/TOP within this enlarged canvas; the
+    // texture UV math stays in card-local space so the bitmap still maps 1:1 to the grid.
+    const cardW = CARD_WIDTH;
+    const cardH = cardHeight;
+    const widthPx = cardW + FIELD_PADDING_LEFT + FIELD_PADDING_RIGHT;
+    const heightPx = cardH + FIELD_PADDING_TOP + FIELD_PADDING_BOTTOM;
 
-    // Renderer sized to the card rect (CSS px), backing buffer at DPR.
+    // Renderer sized to the full field (CSS px), backing buffer at DPR.
     const renderer = new THREE.WebGLRenderer({
       canvas: overlay,
       alpha: true,
@@ -214,20 +183,24 @@ export default function Disintegrate() {
     renderer.setClearColor(0x000000, 0);
 
     const scene = new THREE.Scene();
-    // Orthographic camera in CSS-pixel units, origin top-left.
+    // Orthographic camera in CSS-pixel units, origin top-left. Note: top<bottom is an
+    // inverted-y frustum, so the projection y-scale is negative and triangle winding flips.
+    // We compensate by using `side: THREE.DoubleSide` on the material instead of swapping the
+    // camera convention (which would require flipping the entire shader motion pipeline).
     const camera = new THREE.OrthographicCamera(0, widthPx, 0, heightPx, -1, 1);
 
-    // Particle grid: cells of PARTICLE_PX device-px → CSS px = PARTICLE_PX / dpr.
+    // Particle grid covers the CARD area only (not the padding); cells of PARTICLE_PX device-px.
     const cellCss = PARTICLE_PX / dpr;
-    const cols = Math.ceil(widthPx / cellCss);
-    const rows = Math.ceil(heightPx / cellCss);
+    const cols = Math.ceil(cardW / cellCss);
+    const rows = Math.ceil(cardH / cellCss);
     const instances = cols * rows;
 
-    // Base quad (a single small square, CSS px) — replaced by per-instance position.
+    // Base quad — 6 verts (two triangles). aCorner holds the per-vertex offset in CSS px;
+    // `position` is owned by THREE.ShaderMaterial (auto-injected as vec3) so we leave it
+    // as a stub-vec3 that we don't reference in our shader.
     const quadSize = cellCss * 1.05; // slight overlap so seams disappear when static
-    const quad = new THREE.BufferGeometry();
     const half = quadSize / 2;
-    const positions = new Float32Array([
+    const cornerArray = new Float32Array([
       -half, -half,
        half, -half,
        half,  half,
@@ -235,11 +208,16 @@ export default function Disintegrate() {
        half,  half,
       -half,  half,
     ]);
-    quad.setAttribute("position", new THREE.BufferAttribute(positions, 2));
+    const positionArray = new Float32Array(6 * 3);
+    for (let v = 0; v < 6; v++) {
+      positionArray[v * 3]     = cornerArray[v * 2];
+      positionArray[v * 3 + 1] = cornerArray[v * 2 + 1];
+      positionArray[v * 3 + 2] = 0;
+    }
 
     const geom = new THREE.InstancedBufferGeometry();
-    geom.index = quad.index;
-    geom.setAttribute("position", quad.getAttribute("position"));
+    geom.setAttribute("position", new THREE.BufferAttribute(positionArray, 3));
+    geom.setAttribute("aCorner", new THREE.BufferAttribute(cornerArray, 2));
 
     const aOrigin = new Float32Array(instances * 2);
     const aUv = new Float32Array(instances * 2);
@@ -249,12 +227,14 @@ export default function Disintegrate() {
     let i = 0;
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
-        const px = x * cellCss + cellCss / 2;
-        const py = y * cellCss + cellCss / 2;
-        aOrigin[i * 2] = px;
-        aOrigin[i * 2 + 1] = py;
-        aUv[i * 2] = px / widthPx;
-        aUv[i * 2 + 1] = py / heightPx;
+        const px = x * cellCss + cellCss / 2; // card-local x in [0, cardW]
+        const py = y * cellCss + cellCss / 2; // card-local y in [0, cardH]
+        // Place particles in canvas-space (card position + padding offset).
+        aOrigin[i * 2]     = px + FIELD_PADDING_LEFT;
+        aOrigin[i * 2 + 1] = py + FIELD_PADDING_TOP;
+        // UVs stay in card-local space so the texture samples the card image directly.
+        aUv[i * 2]     = px / cardW;
+        aUv[i * 2 + 1] = py / cardH;
         const seed = hash21(x, y);
         aSeed[i] = seed;
         // delay ∝ normalized (1 - x_norm) + y_norm — top-right leads, bottom-left lingers.
@@ -272,7 +252,11 @@ export default function Disintegrate() {
     geom.setAttribute("aDelay", new THREE.InstancedBufferAttribute(aDelay, 1));
     geom.instanceCount = instances;
 
+
     const texture = new THREE.CanvasTexture(sourceCanvas);
+    // Our UV math treats canvas-y-down as texture-y-down (v=0 at top). CanvasTexture defaults
+    // flipY=true, which would invert that and render the bitmap upside-down.
+    texture.flipY = false;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = false;
@@ -282,6 +266,7 @@ export default function Disintegrate() {
       transparent: true,
       depthTest: false,
       depthWrite: false,
+      side: THREE.DoubleSide, // projection y is negated → winding flips → must not cull
       blending: THREE.NormalBlending,
       uniforms: {
         uTime: { value: 0 },
@@ -367,23 +352,38 @@ export default function Disintegrate() {
         return;
       }
 
-      // Normal path: hide DOM card instantly, run particles.
-      const card = cardRef.current;
-      if (card) card.style.visibility = "hidden";
-      tapTime = performance.now();
+      // Normal path:
+      // 1. Render particles synchronously at t=0 so the canvas already shows the text
+      //    (no empty frame between DOM hide and first rAF particle render).
+      // 2. Hide DOM instantly — user sees canvas-rendered text in its place, no gap.
+      // 3. Backdate tapTime by ~1.5 frames so the very first rAF after this already
+      //    shows visible drift displacement (no static "stay" beat).
       material.uniforms.uTime.value = 0;
       material.uniforms.uActive.value = 1;
+      renderer.render(scene, camera);
+      const card = cardRef.current;
+      if (card) card.style.visibility = "hidden";
+      tapTime = performance.now() - 24;
       setPhase("running");
+    };
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleTap();
+      }
     };
 
     const wrap = wrapRef.current;
     wrap?.addEventListener("click", handleTap);
     wrap?.addEventListener("touchstart", handleTap, { passive: true });
+    wrap?.addEventListener("keydown", handleKey);
 
     return () => {
       cancelAnimationFrame(raf);
       wrap?.removeEventListener("click", handleTap);
       wrap?.removeEventListener("touchstart", handleTap);
+      wrap?.removeEventListener("keydown", handleKey);
       geom.dispose();
       material.dispose();
       texture.dispose();
@@ -422,6 +422,10 @@ export default function Disintegrate() {
       <div
         ref={wrapRef}
         className={styles.cardWrap}
+        role="button"
+        tabIndex={phase === "idle" ? 0 : -1}
+        aria-label="Disintegrate journal entry"
+        aria-pressed={phase === "running"}
         style={{ width: CARD_WIDTH, height: cardHeight || undefined }}
       >
         <div
@@ -435,7 +439,14 @@ export default function Disintegrate() {
         <canvas
           ref={canvasRef}
           className={styles.overlay}
-          style={{ width: CARD_WIDTH, height: cardHeight || undefined }}
+          style={{
+            width: CARD_WIDTH + FIELD_PADDING_LEFT + FIELD_PADDING_RIGHT,
+            height: cardHeight
+              ? cardHeight + FIELD_PADDING_TOP + FIELD_PADDING_BOTTOM
+              : undefined,
+            top: -FIELD_PADDING_TOP,
+            left: -FIELD_PADDING_LEFT,
+          }}
         />
       </div>
       <div className={styles.hint}>tap the note</div>
@@ -513,7 +524,8 @@ function hash21(x: number, y: number) {
 // ===== Shaders =====
 const VERT = /* glsl */ `
   precision highp float;
-  attribute vec2 position;
+  // NOTE: 'position' is auto-injected by THREE.ShaderMaterial as vec3 — do not redeclare.
+  attribute vec2 aCorner;
   attribute vec2 aOrigin;
   attribute vec2 aUv;
   attribute float aSeed;
@@ -556,20 +568,22 @@ const VERT = /* glsl */ `
     if (t < 0.0) t = 0.0;
     if (t > life) t = life;
 
-    // Phase 1: crumble in place — tiny seeded jitter only.
+    // Phase 1: crumble in place — visible granulation so the brief window reads as motion.
     float p1 = clamp(t / uPhase1End, 0.0, 1.0);
-    float jitterAmp = 1.6; // px
+    float jitterAmp = 3.5; // px
     vec2 jitter = vec2(
       (rand(aSeed * 12.9898) - 0.5),
       (rand(aSeed * 78.233) - 0.5)
     ) * jitterAmp * p1;
 
     // Phase 2: drift up-right with curl + per-seed speed variance + ease-out.
-    float t2 = max(0.0, t - uPhase1End);
-    float dur2 = max(0.001, life - uPhase1End);
+    // Drift starts at t=0 (no static-wait beat) — Phase 1 jitter overlays the early frames.
+    float t2 = t;
+    float dur2 = max(0.001, life);
     float n2 = clamp(t2 / dur2, 0.0, 1.0);
-    // ease-out on acceleration → position uses smoothed integral
-    float ease = 1.0 - pow(1.0 - n2, 2.2);
+    // Snappy ease-out — front-loaded so the first 2–3 frames after tap already show
+    // visible displacement (no static beat at the swap moment).
+    float ease = 1.0 - pow(1.0 - n2, 2.6);
     float speedVar = 0.55 + rand(aSeed * 3.17) * 0.9; // 0.55–1.45
     float speed = uDriftSpeed * speedVar;
     vec2 drift = uDriftDir * speed * dur2 * ease;
@@ -587,8 +601,8 @@ const VERT = /* glsl */ `
     vec2 ndc = (worldPx / uResolution) * 2.0 - 1.0;
     ndc.y = -ndc.y;
 
-    // Quad corner offset (position is in CSS px around 0,0)
-    vec2 corner = position / uResolution * 2.0;
+    // Quad corner offset (aCorner is in CSS px around 0,0)
+    vec2 corner = aCorner / uResolution * 2.0;
     corner.y = -corner.y;
 
     gl_Position = vec4(ndc + corner, 0.0, 1.0);
@@ -611,14 +625,10 @@ const FRAG = /* glsl */ `
   void main() {
     if (vDiscard > 0.5) discard;
     vec4 c = texture2D(uTex, vUv);
-    // Drop the page background (fully outside card → alpha 0 in source);
-    // also drop near-zero alpha texels so empty space doesn't emit.
-    if (c.a < 0.02) discard;
-    // The source canvas is fully opaque on the card rect, but text/wash regions are
-    // distinguishable by color. We want everything within the card to disintegrate
-    // (the card body itself dissolves too), so keep c as-is.
-    float a = c.a * vAlpha;
-    // premultiplied output
-    gl_FragColor = vec4(c.rgb * a, a);
+    // The source canvas now contains only text glyphs on a transparent background, so
+    // alpha alone separates ink from empty space. Threshold sub-AA fringe.
+    if (c.a < 0.04) discard;
+    // Straight-alpha output for NormalBlending — matches DOM text exactly at t=0.
+    gl_FragColor = vec4(c.rgb, c.a * vAlpha);
   }
 `;

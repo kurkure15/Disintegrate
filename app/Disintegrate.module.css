@@ -43,12 +43,26 @@
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  outline: none;
+  border-radius: 4px;
+}
+
+.cardWrap:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 8px;
+}
+
+@media (hover: hover) {
+  .cardWrap:hover .card {
+    transition: opacity 200ms ease-out;
+    opacity: 0.92;
+  }
 }
 
 .card {
   position: relative;
-  background: #1c1c1e;
-  border-radius: 16px;
+  background: transparent;
+  border-radius: 0;
   padding: 20px 22px;
   color: #d1d1d6;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
@@ -61,7 +75,7 @@
   line-height: 18px;
   color: #8e8e93;
   margin-bottom: 10px;
-  letter-spacing: -0.05px;
+  letter-spacing: 0; /* must match Canvas 2D default — mismatch shifts text horizontally at swap */
 }
 
 .body {
@@ -69,20 +83,19 @@
   font-size: 17px;
   line-height: 24px;
   color: #d1d1d6;
-  letter-spacing: -0.2px;
+  letter-spacing: 0;
 }
 
 .overlay {
   position: absolute;
-  inset: 0;
   pointer-events: none;
 }
 
 .hint {
-  margin-top: 26px;
+  margin-top: 32px;
   font-size: 12px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #6e6e73;
+  letter-spacing: 0.1px;
+  color: #5a5a5f;
   user-select: none;
+  opacity: 0.85;
 }

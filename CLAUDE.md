@@ -5,7 +5,7 @@ This codebase is a pixel-faithful replica of Safari's "Hide Distracting Items" d
 ## Inviolable
 
 - **No UI controls, sliders, dat.GUI, leva, or parameter panels.** The only interaction: tap/click the card → it disintegrates → resets after a beat.
-- **No DOM snapshotting** (`html-to-image`, `html2canvas`, etc). The source texture is hand-drawn to an offscreen `<canvas>` via Canvas 2D. This is the single most important fidelity constraint.
+- **No DOM snapshotting libraries** (`html-to-image`, `html2canvas`, etc). For the original `/` journal card, the source texture is hand-drawn to an offscreen `<canvas>` via Canvas 2D (single most important fidelity constraint). For the `/playground` blog (where dissolving arbitrary reader-selected blocks is required), a custom focused snapshotter using only Canvas 2D + `drawImage` is permitted — but not third-party DOM snapshot libraries.
 - **No CSS transitions / Motion** for the disintegration. All particle motion lives in the vertex shader, driven by a single `uTime` uniform.
 - **No `THREE.Points`.** Use `InstancedBufferGeometry` + per-instance attributes (instanced quads).
 - Three.js r128 pinned exactly. Do not upgrade.
